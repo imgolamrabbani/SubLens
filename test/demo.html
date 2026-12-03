@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SubLens — Interactive Subtitle Dictionary Demo</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131823;
+      --panel-border: rgba(255, 255, 255, 0.1);
+      --text: #eef2f8;
+      --muted: #98a4ba;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --emerald: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #161d2e 0%, var(--bg) 60%);
+      color: var(--text);
+      padding: 28px 20px 48px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      display: grid;
+      gap: 24px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 16px 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #22d3ee);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #0b0e14;
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .subtitle-note {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 18px 20px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 2px 0 0;
+    }
+
+    /* Mode A: Simulated YouTube / Streaming Player with DOM Subtitles */
+    .player-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 28% 35%, rgba(99, 102, 241, 0.25), transparent 50%),
+        radial-gradient(circle at 75% 65%, rgba(16, 185, 129, 0.16), transparent 45%),
+        linear-gradient(160deg, #090c12 0%, #111827 65%, #07090e 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    .player-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.72);
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent);
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+    }
+
+    .dot.paused {
+      background: #f59e0b;
+    }
+
+    .scene-center {
+      text-align: center;
+      padding: 0 24px;
+      pointer-events: none;
+    }
+
+    .scene-label {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.45);
+      margin-bottom: 6px;
+    }
+
+    .scene-caption {
+      font-size: 16px;
+      color: rgba(255, 255, 255, 0.78);
+      font-style: italic;
+    }
+
+    .dom-subtitle-area {
+      padding: 16px 24px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.78), transparent);
+    }
+
+    .ytp-caption-window-container {
+      text-align: center;
+      max-width: 90%;
+    }
+
+    .ytp-caption-segment,
+    .demo-subtitle-box {
+      display: inline-block;
+      background: rgba(8, 10, 15, 0.86);
+      color: #ffffff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 20px;
+      line-height: 1.45;
+      font-weight: 500;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      user-select: text;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: #4f46e5;
+    }
+
+    .line-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .line-pill {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .line-pill.active {
+      background: var(--accent-soft);
+      border-color: rgba(99, 102, 241, 0.55);
+      color: #c7d2fe;
+    }
+
+    /* Mode B & C: Video Wrappers */
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #05070b;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      background: #05070b;
+    }
+
+    .tips-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .tip {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .tip strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #c7d2fe;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo-badge">SL</div>
+        <div>
+          <h1>SubLens Local Test Bench</h1>
+          <p class="subtitle-note">Load SubLens as an unpacked extension, then click or hover any subtitle word below.</p>
+        </div>
+      </div>
+      <span class="badge">MV3 Extension Sandbox</span>
+    </header>
+
+    <!-- Mode A: DOM Subtitles -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">1. Interactive DOM Subtitles (<code>.ytp-caption-segment</code> &amp; <code>[class*="subtitle"]</code>)</h2>
+          <p class="card-desc">Simulates YouTube/streaming DOM captions for testing Mode A tokenization, normalization, and lemmatization.</p>
+        </div>
+        <button id="fullscreen-dom-btn" type="button">Toggle Fullscreen</button>
+      </div>
+
+      <div id="dom-player-stage" class="player-stage">
+        <div class="player-hud">
+          <span class="live-pill">
+            <span id="cycle-dot" class="dot"></span>
+            <span id="cycle-status">Auto-cycle active (6s)</span>
+          </span>
+          <span id="line-counter">Line 1 / 5</span>
+        </div>
+
+        <div class="scene-center">
+          <div class="scene-label">Simulated Scene</div>
+          <div id="scene-note" class="scene-caption">A quiet observatory overlooking a rain-swept harbor.</div>
+        </div>
+
+        <div class="dom-subtitle-area">
+          <div class="ytp-caption-window-container">
+            <span id="dom-caption" class="ytp-caption-segment demo-subtitle-box">
+              The beauty of these ephemeral moments feels like pure serendipity.
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="btn-group">
+          <button id="prev-line-btn" type="button">Previous Line</button>
+          <button id="toggle-cycle-btn" class="primary" type="button">Pause Auto-Cycle</button>
+          <button id="next-line-btn" type="button">Next Line</button>
+        </div>
+        <span class="subtitle-note">Try clicking: <code>ephemeral</code>, <code>serendipity</code>, <code>ubiquitous</code>, <code>melancholy</code>, <code>clandestine</code>, <code>running</code>, <code>stopped</code></span>
+      </div>
+
+      <div id="line-pills" class="line-pills"></div>
+    </section>
+
+    <!-- Mode B: Native HTML5 <video> + WebVTT <track> -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">2. Native HTML5 <code>&lt;video&gt;</code> + WebVTT <code>&lt;track&gt;</code> (Mode B &amp; Auto-Pause)</h2>
+          <p class="card-desc">Uses a live canvas stream and WebVTT cues so you can test SubLens native overlay rendering and video auto-pause/resume.</p>
+        </div>
+        <button id="fullscreen-video-btn" type="button">Fullscreen Video</button>
+      </div>
+
+      <div id="native-video-wrap" class="video-wrap">
+        <video id="demo-video" controls muted playsinline loop></video>
+      </div>
+
+      <div class="controls-row">
+        <div class="btn-group">
+          <button id="video-play-btn" class="primary" type="button">Play / Pause Video</button>
+          <button id="video-restart-btn" type="button">Restart Cues (00:00)</button>
+        </div>
+        <span id="video-status" class="subtitle-note">Video ready — press Play to stream WebVTT cues.</span>
+      </div>
+    </section>
+
+    <!-- Mode C: Obfuscated Classes + Transparent Click-Catcher Overlay -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">3. Obfuscated DOM Overlay + Transparent Click-Catcher (Spatial Heuristic &amp; Hit-Testing)</h2>
+          <p class="card-desc">Uses obfuscated class names (<code>.x9k2-overlay</code>) over a live <code>&lt;video&gt;</code> with a transparent click-catcher <code>&lt;div&gt;</code> above it.</p>
+        </div>
+        <span id="catcher-state-badge" class="badge">Catcher: Paused</span>
+      </div>
+
+      <div id="obfuscated-stage" class="video-wrap">
+        <video id="obfuscated-video" muted playsinline loop></video>
+        <div
+          id="obfuscated-cue-layer"
+          class="x9k2-overlay"
+          style="position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); max-width: 86%; text-align: center; pointer-events: none; z-index: 2;"
+        >
+          <span
+            id="obfuscated-cue-text"
+            class="x9k2-cue-line"
+            style="display: inline-block; background: rgba(10, 12, 18, 0.85); color: #fff; padding: 6px 14px; border-radius: 8px; font-size: 19px; line-height: 1.45; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);"
+          >
+            Amidst the cacophony, an intrepid traveler discovered a luminescent labyrinth.
+          </span>
+        </div>
+        <div
+          id="obfuscated-click-catcher"
+          class="x9k2-catcher"
+          title="Transparent click-catcher overlay (toggles video play/pause unless you click a subtitle word)"
+          style="position: absolute; inset: 0; background: rgba(0, 0, 0, 0); z-index: 10; cursor: pointer;"
+        ></div>
+      </div>
+
+      <div class="controls-row">
+        <div class="btn-group">
+          <button id="catcher-play-btn" class="primary" type="button">Play / Pause Video</button>
+          <button id="catcher-cycle-btn" type="button">Next Obfuscated Line</button>
+        </div>
+        <span class="subtitle-note">Click a word (e.g. <code>cacophony</code>, <code>intrepid</code>, <code>luminescent</code>) through the click-catcher; empty clicks toggle playback.</span>
+      </div>
+    </section>
+
+    <!-- Mode D: Shadow DOM Video Player -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">4. Shadow DOM Video Player (<code>&lt;sublens-shadow-player&gt;</code>)</h2>
+          <p class="card-desc">Encapsulates a <code>&lt;video&gt;</code>, WebVTT <code>&lt;track&gt;</code>, and custom cue element inside an open <code>ShadowRoot</code>.</p>
+        </div>
+        <button id="shadow-fullscreen-btn" type="button">Fullscreen Shadow Host</button>
+      </div>
+      <sublens-shadow-player id="shadow-player"></sublens-shadow-player>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Quick Test Checklist</h2>
+      <div class="tips-grid">
+        <div class="tip">
+          <strong>1. Lookup &amp; Lemmas</strong>
+          Click base words (<code>ephemeral</code>, <code>clandestine</code>) and inflected forms (<code>running</code>, <code>stopped</code>, <code>mysteries</code>).
+        </div>
+        <div class="tip">
+          <strong>2. Auto-Pause &amp; Resume</strong>
+          Play the HTML5 <code>&lt;video&gt;</code>, click a word in the SubLens overlay, verify it pauses, then press <code>Esc</code> to confirm it resumes.
+        </div>
+        <div class="tip">
+          <strong>3. Click-Catcher &amp; Shadow DOM</strong>
+          Test words inside <code>.x9k2-overlay</code> under the transparent click-catcher and inside <code>&lt;sublens-shadow-player&gt;</code>.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const LINES = [
+        {
+          scene: "A quiet observatory overlooking a rain-swept harbor.",
+          text: "The beauty of these ephemeral moments feels like pure serendipity."
+        },
+        {
+          scene: "Neon reflections shimmer across a crowded night market.",
+          text: "Screens have become ubiquitous, yet genuine melancholy lingers in silence."
+        },
+        {
+          scene: "Two archivists whisper beside rows of locked cabinets.",
+          text: "Their clandestine meeting uncovered mysteries that had been running for decades."
+        },
+        {
+          scene: "Footsteps echo down a cobblestone alley at dusk.",
+          text: "She stopped abruptly—she didn't expect such a well-known courier here."
+        },
+        {
+          scene: "Dawn breaks over the glass dome of the botanical garden.",
+          text: "Even resilient ecosystems remain fragile when storms arrive unannounced."
+        }
+      ];
+
+      let currentIndex = 0;
+      let autoCycle = true;
+      let cycleTimer = null;
+
+      const domCaption = document.getElementById("dom-caption");
+      const sceneNote = document.getElementById("scene-note");
+      const lineCounter = document.getElementById("line-counter");
+      const cycleDot = document.getElementById("cycle-dot");
+      const cycleStatus = document.getElementById("cycle-status");
+      const toggleCycleBtn = document.getElementById("toggle-cycle-btn");
+      const linePills = document.getElementById("line-pills");
+      const domStage = document.getElementById("dom-player-stage");
+
+      function renderLine(index) {
+        currentIndex = (index + LINES.length) % LINES.length;
+        const item = LINES[currentIndex];
+        domCaption.textContent = item.text;
+        sceneNote.textContent = item.scene;
+        lineCounter.textContent = `Line ${currentIndex + 1} / ${LINES.length}`;
+
+        Array.from(linePills.children).forEach((pill, i) => {
+          pill.classList.toggle("active", i === currentIndex);
+        });
+      }
+
+      LINES.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "line-pill" + (idx === 0 ? " active" : "");
+        btn.textContent = `Line ${idx + 1}`;
+        btn.addEventListener("click", () => renderLine(idx));
+        linePills.appendChild(btn);
+      });
+
+      function startCycle() {
+        stopCycle();
+        cycleTimer = setInterval(() => {
+          if (autoCycle) renderLine(currentIndex + 1);
+        }, 6000);
+      }
+
+      function stopCycle() {
+        if (cycleTimer) {
+          clearInterval(cycleTimer);
+          cycleTimer = null;
+        }
+      }
+
+      document.getElementById("prev-line-btn").addEventListener("click", () => renderLine(currentIndex - 1));
+      document.getElementById("next-line-btn").addEventListener("click", () => renderLine(currentIndex + 1));
+
+      toggleCycleBtn.addEventListener("click", () => {
+        autoCycle = !autoCycle;
+        cycleDot.classList.toggle("paused", !autoCycle);
+        cycleStatus.textContent = autoCycle ? "Auto-cycle active (6s)" : "Auto-cycle paused";
+        toggleCycleBtn.textContent = autoCycle ? "Pause Auto-Cycle" : "Resume Auto-Cycle";
+      });
+
+      document.getElementById("fullscreen-dom-btn").addEventListener("click", () => {
+        if (document.fullscreenElement) {
+          document.exitFullscreen();
+        } else if (domStage.requestFullscreen) {
+          domStage.requestFullscreen();
+        }
+      });
+
+      renderLine(0);
+      startCycle();
+
+      function createAmbientStream(title, accentColor, getVideo) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 960;
+        canvas.height = 540;
+        const ctx = canvas.getContext("2d");
+
+        let frame = 0;
+        function drawFrame() {
+          frame += 1;
+          const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+          grad.addColorStop(0, "#090d16");
+          grad.addColorStop(0.5, "#111b2e");
+          grad.addColorStop(1, "#070a10");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const x = 480 + Math.cos(frame * 0.02) * 190;
+          const y = 240 + Math.sin(frame * 0.015) * 70;
+          const orb = ctx.createRadialGradient(x, y, 10, x, y, 210);
+          orb.addColorStop(0, accentColor);
+          orb.addColorStop(1, "rgba(99, 102, 241, 0)");
+          ctx.fillStyle = orb;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+          ctx.font = "600 22px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(title, canvas.width / 2, 230);
+
+          const v = getVideo();
+          ctx.fillStyle = "rgba(152, 164, 186, 0.9)";
+          ctx.font = "15px ui-monospace, SFMono-Regular, monospace";
+          const t = v && Number.isFinite(v.currentTime) ? v.currentTime.toFixed(1) : "0.0";
+          ctx.fillText(`Cue Clock: ${t}s (${v && !v.paused ? "playing" : "paused"})`, canvas.width / 2, 265);
+
+          requestAnimationFrame(drawFrame);
+        }
+        drawFrame();
+
+        return typeof canvas.captureStream === "function" ? canvas.captureStream(15) : null;
+      }
+
+      // Mode B: Canvas stream + WebVTT <track> on a real <video> element
+      const video = document.getElementById("demo-video");
+      const videoStatus = document.getElementById("video-status");
+      const videoWrap = document.getElementById("native-video-wrap");
+
+      const streamB = createAmbientStream("SubLens HTML5 Video Stream", "rgba(99, 102, 241, 0.42)", () => video);
+      if (streamB) {
+        video.srcObject = streamB;
+      }
+
+      const vttContent = [
+        "WEBVTT",
+        "",
+        "00:00.000 --> 00:05.500",
+        "The beauty of these ephemeral moments feels like pure serendipity.",
+        "",
+        "00:05.500 --> 00:11.000",
+        "Screens have become ubiquitous, yet melancholy lingers in silence.",
+        "",
+        "00:11.000 --> 00:17.000",
+        "Their clandestine meeting uncovered mysteries running for decades.",
+        "",
+        "00:17.000 --> 00:24.000",
+        "She stopped abruptly and whispered an eloquent farewell."
+      ].join("\n");
+
+      const vttBlob = new Blob([vttContent], { type: "text/vtt" });
+      const trackEl = document.createElement("track");
+      trackEl.kind = "subtitles";
+      trackEl.label = "English";
+      trackEl.srclang = "en";
+      trackEl.default = true;
+      trackEl.src = URL.createObjectURL(vttBlob);
+      video.appendChild(trackEl);
+
+      video.addEventListener("loadedmetadata", () => {
+        if (video.textTracks && video.textTracks[0]) {
+          video.textTracks[0].mode = "showing";
+        }
+      });
+
+      function updateVideoStatus() {
+        videoStatus.textContent = video.paused
+          ? "Video paused — click Play or press Esc after inspecting a word."
+          : "Video playing — WebVTT cues active.";
+      }
+
+      video.addEventListener("play", updateVideoStatus);
+      video.addEventListener("pause", updateVideoStatus);
+
+      document.getElementById("video-play-btn").addEventListener("click", () => {
+        if (video.paused) {
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      });
+
+      document.getElementById("video-restart-btn").addEventListener("click", () => {
+        const nextStream = createAmbientStream("SubLens HTML5 Video Stream", "rgba(99, 102, 241, 0.42)", () => video);
+        if (nextStream) {
+          video.srcObject = nextStream;
+          video.play().catch(() => {});
+        } else {
+          video.currentTime = 0;
+        }
+      });
+
+      document.getElementById("fullscreen-video-btn").addEventListener("click", () => {
+        if (document.fullscreenElement) {
+          document.exitFullscreen();
+        } else if (videoWrap.requestFullscreen) {
+          videoWrap.requestFullscreen();
+        }
+      });
+
+      // Mode C: Obfuscated DOM subtitle overlay + transparent click-catcher
+      const obfVideo = document.getElementById("obfuscated-video");
+      const obfCueText = document.getElementById("obfuscated-cue-text");
+      const obfCatcher = document.getElementById("obfuscated-click-catcher");
+      const catcherBadge = document.getElementById("catcher-state-badge");
+
+      const streamC = createAmbientStream("Obfuscated Player + Click-Catcher", "rgba(16, 185, 129, 0.38)", () => obfVideo);
+      if (streamC) {
+        obfVideo.srcObject = streamC;
+      }
+
+      const OBF_LINES = [
+        "Amidst the cacophony, an intrepid traveler discovered a luminescent labyrinth.",
+        "Her perspicacious gaze saw right through the ostentatious facade.",
+        "Such equanimity during an unprecedented crisis felt truly extraordinary."
+      ];
+      let obfIndex = 0;
+
+      function updateCatcherBadge() {
+        catcherBadge.textContent = obfVideo.paused ? "Catcher: Paused" : "Catcher: Playing";
+      }
+
+      function toggleObfVideo() {
+        if (obfVideo.paused) {
+          obfVideo.play().catch(() => {});
+        } else {
+          obfVideo.pause();
+        }
+      }
+
+      obfVideo.addEventListener("play", updateCatcherBadge);
+      obfVideo.addEventListener("pause", updateCatcherBadge);
+      obfCatcher.addEventListener("click", toggleObfVideo);
+      document.getElementById("catcher-play-btn").addEventListener("click", toggleObfVideo);
+      document.getElementById("catcher-cycle-btn").addEventListener("click", () => {
+        obfIndex = (obfIndex + 1) % OBF_LINES.length;
+        obfCueText.textContent = OBF_LINES[obfIndex];
+      });
+
+      // Mode D: Shadow DOM Custom Element Video Player
+      class SubLensShadowPlayer extends HTMLElement {
+        constructor() {
+          super();
+          const shadow = this.attachShadow({ mode: "open" });
+          shadow.innerHTML = `
+            <style>
+              :host {
+                display: block;
+                position: relative;
+                width: 100%;
+                aspect-ratio: 16 / 9;
+                border-radius: 12px;
+                overflow: hidden;
+                background: #05070b;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+              }
+              video {
+                width: 100%;
+                height: 100%;
+                display: block;
+                object-fit: cover;
+              }
+              .shadow-cue-box {
+                position: absolute;
+                left: 50%;
+                bottom: 14%;
+                transform: translateX(-50%);
+                max-width: 86%;
+                text-align: center;
+                z-index: 4;
+              }
+              .shadow-cue-pill {
+                display: inline-block;
+                background: rgba(12, 14, 22, 0.88);
+                color: #f8fafc;
+                padding: 6px 14px;
+                border-radius: 8px;
+                font-size: 19px;
+                line-height: 1.45;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+              }
+            </style>
+            <video id="shadow-video" controls muted playsinline loop></video>
+            <div class="shadow-cue-box">
+              <span class="shadow-cue-pill">
+                Resilient pioneers navigate arcane frontiers with unwavering tenacity.
+              </span>
+            </div>
+          `;
+
+          const shadowVideo = shadow.getElementById("shadow-video");
+          const streamD = createAmbientStream("Shadow DOM <video> Player", "rgba(34, 211, 238, 0.36)", () => shadowVideo);
+          if (streamD) {
+            shadowVideo.srcObject = streamD;
+          }
+        }
+      }
+
+      if (!customElements.get("sublens-shadow-player")) {
+        customElements.define("sublens-shadow-player", SubLensShadowPlayer);
+      }
+
+      const shadowHost = document.getElementById("shadow-player");
+      document.getElementById("shadow-fullscreen-btn").addEventListener("click", () => {
+        if (document.fullscreenElement) {
+          document.exitFullscreen();
+        } else if (shadowHost.requestFullscreen) {
+          shadowHost.requestFullscreen();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
